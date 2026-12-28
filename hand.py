@@ -6,6 +6,7 @@ class Hand:
     def __init__(self):
         self.hand = []
 
+
     # Returns a readable representation of the hand
     def __str__(self):
         completeString = ""
@@ -13,6 +14,7 @@ class Hand:
             cardString = str(card)
             completeString += cardString + "\n"
         return completeString
+
 
     # Deals a card from deck to hand
     def dealHand(self, deck):

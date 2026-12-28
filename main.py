@@ -1,36 +1,70 @@
-from deck import Deck
-from hand import Hand
+from card import Card
 from community_cards import CommunityCards
-from hand_evaluator import HandEvaluator
+from equity_calculator import EquityCalculator
+from range import Range
+import time
+import math
 
-# Creates the deck, hands, community cards, and burn pile
-deck = Deck()
-hand1 = Hand()
-hand2 = Hand()
-communityCards = CommunityCards()
-burn = []
 
-# Deals the hand and community cards
-deck.shuffle()
-hand1.dealHand(deck)
-hand2.dealHand(deck)
-hand1.dealHand(deck)
-hand2.dealHand(deck)
-print(hand1)
-print(hand2)
-burn.append(deck.deal())
-communityCards.dealFlop(deck)
-burn.append(deck.deal())
-communityCards.dealTurn(deck)
-burn.append(deck.deal())
-communityCards.dealRiver(deck)
-print(communityCards)
+def main():
+    # Gather Hero/Villain ranges, Monte Carlo sample size, and target street from user input
+    heroRange = input("Please input the Hero's range: ")
+    villainRange = input("Please input the Villain's range: ")
+    iterations = int(input("How many times do you want it tested? "))
+    street = input(
+        "How would you like the board to look (preflop, flop, turn, river): "
+    ).strip().lower()
 
-# Creates an evaluator for both hands
-evaluator1 = HandEvaluator(hand1, communityCards)
-evaluator2 = HandEvaluator(hand2, communityCards)
+    # Map each street name to its required number of community cards
+    BOARD = {
+        "preflop": 0,
+        "flop": 3,
+        "turn": 4,
+        "river": 5,
+    }
 
-# Evaluates both hands, and compares them
-print(evaluator1.evaluateHand())
-print(evaluator2.evaluateHand())
-print(evaluator1.compareHands(evaluator2))
+    # Fail fast if the user enters an unrecognized street
+    if street not in BOARD:
+        raise ValueError(
+            f"Invalid street '{street}'. Choose from: preflop, flop, turn, river."
+        )
+
+    # Parse both players' range strings into internal combo sets
+    range1 = Range()
+    range2 = Range()
+    range1.rangeParser(heroRange)
+    range2.rangeParser(villainRange)
+
+    # Initialize the equity calculator, collecting board cards only for postflop streets
+    numCards = BOARD[street]
+    if numCards == 0:
+        equityCalculator = EquityCalculator(range1, range2)
+    else:
+        communityCards = CommunityCards()
+        for i in range(1, numCards + 1):
+            rank = input(f"Input card {i}'s rank: ")
+            suit = input(f"Input card {i}'s suit: ")
+            communityCards.communityCards.append(Card(suit, rank))
+        equityCalculator = EquityCalculator(range1, range2, communityCards)
+
+    # Execute the Monte Carlo simulation and time it with a high-resolution clock
+    start = time.perf_counter()
+    equity1, equity2 = equityCalculator.calculateEquity(iterations)
+    elapsed = time.perf_counter() - start
+
+    # Compute the 95% confidence interval margin (±1.96 * SE) and convert proportions to percentages
+    standardError = math.sqrt((equity1 * equity2) / iterations) * 1.96 * 100
+    equity1 *= 100
+    equity2 *= 100
+
+    # Display resulting equities with margin of error, elapsed time, and simulation throughput
+    print(
+        f"Hero has a {equity1:.2f}% +- {standardError:.2f}% chance of winning. "
+        f"Villain has a {equity2:.2f}% +- {standardError:.2f}% chance of winning."
+    )
+    print(f"Elapsed: {elapsed:.3f}s")
+    print(f"Throughput: {iterations / elapsed:,.0f} iterations/sec")
+
+# Ensure interactive prompts only run when this script is executed directly
+if __name__ == "__main__":
+    main()
